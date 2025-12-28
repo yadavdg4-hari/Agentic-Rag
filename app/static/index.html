@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agentic RAG | Intelligent Assistant</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --glass-bg: rgba(30, 41, 59, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --accent-color: #3b82f6; /* Modern Blue */
+            --accent-glow: rgba(59, 130, 246, 0.5);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --user-bubble: #2563eb;
+            --ai-bubble: rgba(51, 65, 85, 0.8);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        body {
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(circle at 10% 20%, rgba(59, 130, 246, 0.1) 0%, transparent 20%),
+                              radial-gradient(circle at 90% 80%, rgba(139, 92, 246, 0.1) 0%, transparent 20%);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Glassmorphism Sidebar */
+        .sidebar {
+            width: 300px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border-right: 1px solid var(--glass-border);
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(to right, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(96, 165, 250, 0.3);
+        }
+
+        .upload-area {
+            border: 2px dashed var(--glass-border);
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.02);
+            position: relative;
+        }
+
+        .upload-area:hover, .upload-area.dragover {
+            border-color: var(--accent-color);
+            background: rgba(59, 130, 246, 0.05);
+            box-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        .upload-icon { font-size: 2rem; margin-bottom: 0.5rem; opacity: 0.8; }
+        .upload-text { font-size: 0.9rem; color: var(--text-secondary); }
+        
+        #fileInput { display: none; }
+        #uploadStatus { margin-top: 0.5rem; font-size: 0.85rem; height: 1.2rem; }
+
+        /* Main Chat Area */
+        .main-chat {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            max-width: 900px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .chat-history {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            scroll-behavior: smooth;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            line-height: 1.5;
+            position: relative;
+            animation: fadeIn 0.3s ease-out;
+            font-size: 1rem;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .message.user {
+            align-self: flex-end;
+            background: var(--user-bubble);
+            color: white;
+            border-bottom-right-radius: 2px;
+            box-shadow: 0 4px 15px rgba(37, 99, 235, 0.2);
+        }
+
+        .message.ai {
+            align-self: flex-start;
+            background: var(--ai-bubble);
+            border: 1px solid var(--glass-border);
+            border-bottom-left-radius: 2px;
+            color: var(--text-primary);
+        }
+
+        .message .sources {
+            margin-top: 0.8rem;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            border-top: 1px solid var(--glass-border);
+            padding-top: 0.5rem;
+        }
+
+        .input-container {
+            padding: 2rem;
+            background: transparent;
+        }
+
+        .input-box {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 0.5rem;
+            display: flex;
+            gap: 0.5rem;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.1);
+        }
+
+        textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: white;
+            padding: 1rem;
+            resize: none;
+            outline: none;
+            font-size: 1rem;
+            height: 3.5rem; /* Fixed height for simplicity */
+        }
+        
+        textarea::placeholder { color: rgba(255,255,255,0.3); }
+
+        button.send-btn {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 0 1.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button.send-btn:hover { background: #2563eb; box-shadow: 0 0 10px var(--accent-glow); }
+        button.send-btn:disabled { background: #475569; cursor: not-allowed; box-shadow: none; }
+
+        /* Loader */
+        .typing-indicator span {
+            display: inline-block;
+            width: 6px; height: 6px;
+            background: var(--text-secondary);
+            border-radius: 50%;
+            margin: 0 2px;
+            animation: bounce 0.6s infinite alternate;
+        }
+        @keyframes bounce { to { transform: translateY(-4px); } }
+
+    </style>
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="title">Agentic RAG</div>
+        
+        <div class="upload-area" id="dropZone">
+            <div class="upload-icon">📄</div>
+            <div class="upload-text">Drag PDF here or Click to Upload</div>
+            <input type="file" id="fileInput" accept="application/pdf">
+        </div>
+        <div id="uploadStatus" style="color: var(--accent-color);"></div>
+
+        <div style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6;">
+            <strong>System Capabilities:</strong><br>
+            • RAG (Document Search)<br>
+            • Calculator (Math Tools)<br>
+            • Real-time Clock<br>
+            • Native Guardrails (Safety)
+        </div>
+    </aside>
+
+    <main class="main-chat">
+        <div class="chat-history" id="chatHistory">
+            <div class="message ai">
+                Hello! I am your Intelligent RAG Agent. <br>
+                Upload a document to chat with it, or ask me math/general questions directly. 🚀
+            </div>
+        </div>
+
+        <div class="input-container">
+            <div class="input-box">
+                <textarea id="userInput" placeholder="Ask a question..." onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage(); }"></textarea>
+                <button class="send-btn" onclick="sendMessage()" id="sendBtn">Send</button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const chatHistory = document.getElementById('chatHistory');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        // --- File Upload Logic ---
+        dropZone.onclick = () => fileInput.click();
+        
+        dropZone.ondragover = (e) => { e.preventDefault(); dropZone.classList.add('dragover'); };
+        dropZone.ondragleave = () => dropZone.classList.remove('dragover');
+        
+        dropZone.ondrop = (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            handlefiles(e.dataTransfer.files);
+        };
+
+        fileInput.onchange = (e) => handlefiles(e.target.files);
+
+        async function handlefiles(files) {
+            if (files.length === 0) return;
+            const file = files[0];
+            if (file.type !== 'application/pdf') {
+                uploadStatus.innerText = "❌ Only PDFs allowed!";
+                uploadStatus.style.color = "#ef4444";
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            uploadStatus.innerText = "⏳ Uploading...";
+            
+            try {
+                const res = await fetch('/upload', { method: 'POST', body: formData });
+                if (res.ok) {
+                    uploadStatus.innerText = "✅ Uploaded: " + file.name;
+                    uploadStatus.style.color = "#22c55e";
+                    addMessage("ai", `I have indexed <strong>${file.name}</strong>. You can now ask questions about it!`);
+                } else {
+                    throw new Error("Upload Failed");
+                }
+            } catch (err) {
+                uploadStatus.innerText = "❌ Error uploading.";
+                uploadStatus.style.color = "#ef4444";
+            }
+        }
+
+        // --- Chat Logic ---
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            // Add User Message
+            addMessage("user", text);
+            userInput.value = "";
+            userInput.focus();
+            
+            // Add Loading Indicator
+            const loadingId = addMessage("ai", `<div class="typing-indicator"><span></span><span></span><span></span></div>`);
+            
+            try {
+                const res = await fetch('/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: text })
+                });
+
+                const data = await res.json();
+                
+                // Remove loader and show answer
+                document.getElementById(loadingId).remove();
+                
+                let sourceBadge = "";
+                if (data.sources && data.sources.length > 0) {
+                    sourceBadge = `<div class='sources'>📚 Source: ${data.sources.join(', ')}</div>`;
+                }
+                
+                addMessage("ai", data.answer + sourceBadge);
+
+            } catch (err) {
+                document.getElementById(loadingId).remove();
+                addMessage("ai", "❌ Connection Error: Is the server running?");
+            }
+        }
+
+        function addMessage(role, htmlParams) {
+            const div = document.createElement('div');
+            div.className = `message ${role}`;
+            div.innerHTML = htmlParams;
+            div.id = "msg-" + Date.now();
+            chatHistory.appendChild(div);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+            return div.id;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+[
+    {
+        "question": "What is the capital of France?",
+        "ground_truth": "Paris"
+    },
+    {
+        "question": "What is 2 + 2?",
+        "ground_truth": "4"
+    },
+    {
+        "question": "Who wrote 'Romeo and Juliet'?",
+        "ground_truth": "William Shakespeare"
+    }
+]
